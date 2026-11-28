@@ -1,0 +1,17 @@
+# Infra Drift & FinOps Auditor Agent
+
+FastAPI service for inspecting Terraform plan JSON drift, estimating monthly cost deltas, checking mandatory `env` resource tagging, generating LLM risk summaries with deterministic fallback, and enforcing human-in-the-loop approval with SQLite + JSONL audit logs.
+
+## Architecture Overview
+
+- **Drift & FinOps Engines (`app/drift_tool.py`, `app/finops_tool.py`):** Parses Terraform plan JSON (`resource_changes`), filters out `no-op` changes, computes monthly spend deltas against a configured threshold, and flags missing `env` tags.
+- **Risk Summarization (`app/llm_agent.py`):** Calls a local Ollama model to summarize drift and cost findings, with automatic fallback when Ollama is unavailable.
+- **State, Deduplication & Audit (`app/db.py`, `app/remediate.py`, `app/main.py`):** Deduplicates pending actions by stack/delta fingerprint in SQLite (`data/finops_drift.db`), exposes `/audit/drift`, `/actions/pending`, `/actions/{action_id}/decide`, and `/audit`, and appends audit events to `data/audit.jsonl`.
+
+## Quick Start & Tests
+
+```bash
+cd ~/projects/infra-drift-finops-agent
+source .venv/bin/activate
+PYTHONPATH=. pytest -v
+uvicorn app.main:app --host 127.0.0.1 --port 8081
